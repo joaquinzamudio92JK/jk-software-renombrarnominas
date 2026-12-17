@@ -1,0 +1,29 @@
+RENOMBRAR NOMINAS - Instrucciones rapidas
+==========================================
+
+No necesitas instalar nada. Copia esta carpeta completa a cualquier PC con Windows 10/11.
+
+1. Haz doble clic en RenombrarNominas.exe
+2. Elige la carpeta donde estan los PDF escaneados.
+3. Elige (o crea) una carpeta VACIA para los archivos renombrados.
+4. Espera a que termine (veras el avance y el tiempo que falta).
+   2000 nominas tardan aprox. 30 a 45 minutos.
+
+Resultado en la carpeta que elegiste:
+  - "51480 Zamudio Delgado Angel Joaquin.pdf"  (copias renombradas)
+  - "51480 Zamudio Delgado Angel Joaquin (2).pdf"  si el mismo No. aparece en otro PDF
+  - bitacora_nominas.xlsx   (resumen y detalle de cada archivo)
+  - _REVISAR_MANUALMENTE\   (los que no se pudieron leer, con su nombre original)
+
+Tus PDF originales NUNCA se modifican.
+
+Importante: no separes el .exe de las carpetas "_internal" y "tesseract";
+deben quedar juntos.
+
+Uso avanzado desde la consola (cmd):
+  RenombrarNominas.exe "C:\Nominas\Escaneadas" "C:\Nominas\Renombradas" --prueba 20
+
+Si Windows muestra "Windows protegio tu PC", da clic en "Mas informacion" y
+luego en "Ejecutar de todas formas" (el programa no esta firmado digitalmente).
+
+Incluye Tesseract OCR (licencia Apache 2.0, https://github.com/tesseract-ocr/tesseract).

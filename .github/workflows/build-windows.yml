@@ -1,0 +1,67 @@
+name: Compilar exe para Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      TESS_VER: 5.4.0.20240606
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de Python
+        run: pip install pymupdf numpy openpyxl pillow pytesseract pyinstaller
+
+      - name: Descargar Tesseract y dejar solo lo necesario
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/UB-Mannheim/tesseract/releases/download/v$env:TESS_VER/tesseract-ocr-w64-setup-$env:TESS_VER.exe" -OutFile tess-setup.exe
+          7z x -y -otessx tess-setup.exe | Out-Null
+          New-Item -ItemType Directory -Force tesseract\tessdata | Out-Null
+          $dlls = "libLerc.dll libarchive-13.dll libb2-1.dll libbz2-1.dll libcrypto-3-x64.dll libdeflate.dll libexpat-1.dll libgcc_s_seh-1.dll libgif-7.dll libiconv-2.dll libjbig-0.dll libjpeg-8.dll libleptonica-6.dll liblz4.dll liblzma-5.dll libopenjp2-7.dll libpng16-16.dll libsharpyuv-0.dll libstdc++-6.dll libtesseract-5.dll libtiff-6.dll libwebp-7.dll libwebpmux-3.dll libwinpthread-1.dll libzstd.dll zlib1.dll".Split(" ")
+          Copy-Item tessx\tesseract.exe tesseract\
+          foreach ($d in $dlls) { Copy-Item "tessx\$d" tesseract\ }
+          Copy-Item tessx\tessdata\eng.traineddata, tessx\tessdata\osd.traineddata tesseract\tessdata\
+          Copy-Item -Recurse tessx\tessdata\configs tesseract\tessdata\
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata/main/spa.traineddata" -OutFile tesseract\tessdata\spa.traineddata
+          .\tesseract\tesseract.exe --version
+          .\tesseract\tesseract.exe --list-langs
+
+      - name: Compilar con PyInstaller
+        run: |
+          pyinstaller --noconfirm --onedir --console --name RenombrarNominas --exclude-module rapidocr_onnxruntime --exclude-module onnxruntime renombrar_nominas.py
+          Copy-Item -Recurse tesseract dist\RenombrarNominas\tesseract
+          Copy-Item LEEME.txt dist\RenombrarNominas\
+
+      - name: Probar el exe con nominas ficticias
+        shell: pwsh
+        run: |
+          python compilar/nomina_sintetica.py prueba_in
+          .\dist\RenombrarNominas\RenombrarNominas.exe prueba_in prueba_out --procesos 2
+          Get-ChildItem prueba_out
+          if (-not (Test-Path "prueba_out\51479 Escobar Garcia Mariela.pdf")) { throw "No se genero el archivo esperado" }
+          if (-not (Test-Path "prueba_out\60012 De la Garza Perez Juan Carlos.pdf")) { throw "No se genero el archivo esperado" }
+          if (-not (Test-Path "prueba_out\bitacora_nominas.xlsx")) { throw "No se genero la bitacora" }
+
+      - name: Empaquetar
+        shell: pwsh
+        run: Compress-Archive -Path dist\RenombrarNominas -DestinationPath RenombrarNominas-Windows.zip
+
+      - name: Publicar en Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$(Get-Date -Format 'yyyyMMdd-HHmm')"
+          gh release create $tag RenombrarNominas-Windows.zip --title "RenombrarNominas $tag" --notes "Descomprime y ejecuta RenombrarNominas.exe"
